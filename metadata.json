@@ -1,0 +1,11 @@
+{
+  "name": "Pequenos Discípulos",
+  "description": "Um aplicativo de amor, ética e espiritualidade baseado nos ensinamentos universais de Jesus Cristo, voltado para mães e filhos de 0 a 10 anos.",
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

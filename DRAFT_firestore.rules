@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default catch-all deny safety-net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- REUSABLE SECURITY UTILITIES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // ID validation to guard against character injects
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- PARENT SCHEMA VALIDATION ---
+    function isValidParent(data) {
+      return data.keys().hasAll(['name', 'email', 'createdAt', 'subscriptionStatus', 'trialEndsAt', 'shareCode'])
+        && data.keys().size() == 6
+        && data.name is string && data.name.size() <= 128
+        && data.email is string && data.email.size() <= 128
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.subscriptionStatus in ['active', 'free_trial', 'expired']
+        && data.trialEndsAt is string && data.trialEndsAt.size() <= 40
+        && data.shareCode is string && data.shareCode.size() <= 40;
+    }
+
+    // --- CHILD SCHEMA VALIDATION ---
+    function isValidChild(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'age', 'avatar', 'points', 'level',
+        'completedChallenges', 'unlockedMedals', 'completedStories',
+        'completedBibleChapters', 'completedJourneyNodes'
+      ])
+        && data.keys().size() == 11
+        && data.id is string && data.id.size() <= 64
+        && data.name is string && data.name.size() <= 128
+        && data.age is int && data.age >= 0 && data.age <= 12
+        && data.avatar is string && data.avatar.size() <= 10
+        && data.points is int
+        && data.level is int
+        && data.completedChallenges is list
+        && data.unlockedMedals is list
+        && data.completedStories is list
+        && data.completedBibleChapters is list
+        && data.completedJourneyNodes is list;
+    }
+
+    // --- DIARY ENTRY SCHEMA VALIDATION ---
+    function isValidDiaryEntry(data) {
+      return data.keys().hasAll(['id', 'childId', 'date', 'q1', 'q2', 'q3'])
+        && data.keys().size() >= 6 && data.keys().size() <= 7
+        && data.id is string && data.id.size() <= 64
+        && data.childId is string && data.childId.size() <= 64
+        && data.date is string && data.date.size() <= 30
+        && data.q1 is string && data.q1.size() <= 2000
+        && data.q2 is string && data.q2.size() <= 2000
+        && data.q3 is string && data.q3.size() <= 2000
+        && (!data.keys().hasAny(['audioNoteUrl']) || (data.audioNoteUrl is string && data.audioNoteUrl.size() <= 2000));
+    }
+
+    // --- LETTER SCHEMA VALIDATION ---
+    function isValidLetter(data) {
+      return data.keys().hasAll(['id', 'childId', 'date', 'type', 'content', 'isListenedByParent'])
+        && data.keys().size() >= 6 && data.keys().size() <= 7
+        && data.id is string && data.id.size() <= 64
+        && data.childId is string && data.childId.size() <= 64
+        && data.date is string && data.date.size() <= 40
+        && data.type in ['audio', 'text']
+        && data.content is string && data.content.size() <= 2000
+        && data.isListenedByParent is bool
+        && (!data.keys().hasAny(['audioUrl']) || (data.audioUrl is string && data.audioUrl.size() <= 2000));
+    }
+
+    // --- COLLECTION BOUNDARIES ---
+
+    match /parents/{parentId} {
+      allow get: if isVerifiedUser() && request.auth.uid == parentId;
+      allow create: if isVerifiedUser() 
+                    && request.auth.uid == parentId 
+                    && isValidParent(incoming());
+                    
+      allow update: if isVerifiedUser() 
+                    && request.auth.uid == parentId 
+                    && isValidParent(incoming())
+                    && incoming().email == existing().email  // Email is immutable
+                    && incoming().createdAt == existing().createdAt; // CreatedAt is immutable
+
+      // Match nested children subcollections
+      match /children/{childId} {
+        allow get, list: if isVerifiedUser() && request.auth.uid == parentId && isValidId(childId);
+        
+        allow create: if isVerifiedUser() 
+                      && request.auth.uid == parentId 
+                      && isValidId(childId)
+                      && isValidChild(incoming());
+                      
+        allow update: if isVerifiedUser() 
+                      && request.auth.uid == parentId 
+                      && isValidId(childId)
+                      && isValidChild(incoming())
+                      && incoming().id == existing().id; // ID is immutable
+
+        allow delete: if isVerifiedUser() && request.auth.uid == parentId && isValidId(childId);
+
+        // Diary subcollection
+        match /diaryEntries/{entryId} {
+          allow get, list: if isVerifiedUser() && request.auth.uid == parentId;
+          
+          allow create: if isVerifiedUser() 
+                        && request.auth.uid == parentId 
+                        && isValidId(entryId)
+                        && isValidDiaryEntry(incoming());
+                        
+          allow update: if isVerifiedUser() 
+                        && request.auth.uid == parentId 
+                        && isValidId(entryId)
+                        && isValidDiaryEntry(incoming())
+                        && incoming().id == existing().id;
+
+          allow delete: if isVerifiedUser() && request.auth.uid == parentId && isValidId(entryId);
+        }
+
+        // Letters celestial mailbox subcollection
+        match /letters/{letterId} {
+          allow get, list: if isVerifiedUser() && request.auth.uid == parentId;
+          
+          allow create: if isVerifiedUser() 
+                        && request.auth.uid == parentId 
+                        && isValidId(letterId)
+                        && isValidLetter(incoming());
+                        
+          allow update: if isVerifiedUser() 
+                        && request.auth.uid == parentId 
+                        && isValidId(letterId)
+                        && isValidLetter(incoming())
+                        && incoming().id == existing().id;
+
+          allow delete: if isVerifiedUser() && request.auth.uid == parentId && isValidId(letterId);
+        }
+      }
+    }
+  }
+}

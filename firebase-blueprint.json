@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "parent": {
+      "title": "Parent",
+      "description": "User profile representing the mother or parent controlling children profiles.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The custom name of the mother/parent" },
+        "email": { "type": "string", "description": "The validated user email from Google Sign In" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "subscriptionStatus": { "type": "string", "enum": ["active", "free_trial", "expired"] },
+        "trialEndsAt": { "type": "string", "format": "date-time" },
+        "shareCode": { "type": "string", "description": "Conectivity key for observers" },
+        "cameraPermission": { "type": "boolean", "description": "Whether camera permission is allowed" },
+        "microphonePermission": { "type": "boolean", "description": "Whether microphone permission is allowed" },
+        "permissionsAsked": { "type": "boolean", "description": "Whether the user was prompted for permissions upon first-time login" },
+        "photoUrl": { "type": "string", "description": "Profile picture of the parent stored as photoUrl or fine-grained base64 URL" },
+        "whatsapp": { "type": "string", "description": "Contact whatsapp number of the parent" }
+      },
+      "required": ["name", "email", "createdAt", "subscriptionStatus", "trialEndsAt", "shareCode"]
+    },
+    "child": {
+      "title": "Child",
+      "description": "The sibling/child profile linked to the parent account.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "age": { "type": "integer" },
+        "avatar": { "type": "string" },
+        "points": { "type": "integer" },
+        "level": { "type": "integer" },
+        "completedChallenges": { "type": "array" },
+        "unlockedMedals": { "type": "array" },
+        "completedStories": { "type": "array" },
+        "completedBibleChapters": { "type": "array" },
+        "completedJourneyNodes": { "type": "array" },
+        "isDeleted": { "type": "boolean" },
+        "deletedAt": { "type": "string" }
+      },
+      "required": ["id", "name", "age", "avatar", "points", "level", "completedChallenges", "unlockedMedals", "completedStories", "completedBibleChapters", "completedJourneyNodes"]
+    },
+    "diaryEntry": {
+      "title": "DiaryEntry",
+      "description": "Gratitude diary entry typed or narrated by the child.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "childId": { "type": "string" },
+        "date": { "type": "string" },
+        "q1": { "type": "string" },
+        "q2": { "type": "string" },
+        "q3": { "type": "string" },
+        "audioNoteUrl": { "type": "string" }
+      },
+      "required": ["id", "childId", "date", "q1", "q2", "q3"]
+    },
+    "letter": {
+      "title": "Letter",
+      "description": "A private prayer or thought letter sent to the Celestial mailbox.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "childId": { "type": "string" },
+        "date": { "type": "string" },
+        "type": { "type": "string", "enum": ["audio", "text"] },
+        "content": { "type": "string" },
+        "audioUrl": { "type": "string" },
+        "isListenedByParent": { "type": "boolean" }
+      },
+      "required": ["id", "childId", "date", "type", "content", "isListenedByParent"]
+    },
+    "predefinedPrayer": {
+      "title": "PredefinedPrayer",
+      "description": "System seeded curated prayer for 20 options per category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "text": { "type": "string" },
+        "audioUrl": { "type": "string" },
+        "bgSound": { "type": "string" }
+      },
+      "required": ["id", "category", "title", "text"]
+    },
+    "customPrayer": {
+      "title": "CustomPrayer",
+      "description": "A custom or preseeds-generated prayer drawn by the child to their list.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "text": { "type": "string" },
+        "audioUrl": { "type": "string" },
+        "bgSound": { "type": "string" }
+      },
+      "required": ["id", "category", "title", "text"]
+    }
+  },
+  "firestore": {
+    "/predefined_prayers/{prayerId}": {
+      "schema": "predefinedPrayer",
+      "description": "Global list of seeded pre-defined system prayers."
+    },
+    "/parents/{parentId}": {
+      "schema": "parent",
+      "description": "Store root parent details."
+    },
+    "/parents/{parentId}/children/{childId}": {
+      "schema": "child",
+      "description": "Collection of children profiles managed by the parent."
+    },
+    "/parents/{parentId}/children/{childId}/diaryEntries/{entryId}": {
+      "schema": "diaryEntry",
+      "description": "Gratitude journal entries written by or for the child."
+    },
+    "/parents/{parentId}/children/{childId}/letters/{letterId}": {
+      "schema": "letter",
+      "description": "Private prayer letters sent by child, monitored by parent in Control panel."
+    },
+    "/parents/{parentId}/children/{childId}/customPrayers/{prayerId}": {
+      "schema": "customPrayer",
+      "description": "Custom unlocked prayers associated with a child profile."
+    },
+    "/parents/{parentId}/children/{childId}/favoritePrayers/{prayerId}": {
+      "schema": "customPrayer",
+      "description": "Favorited prayers associated with a child profile (both predefined and custom)."
+    }
+  }
+}
